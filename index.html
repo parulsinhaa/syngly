@@ -424,16 +424,17 @@ function joinRoom(code){
   code=String(code||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(code.length!==5){homeErr('Room codes have 5 characters.');return}
   me.name=($('#nm').value.trim()||'Guest').slice(0,18);homeErr('');$('#jn').disabled=true;unlockAudio();
   var id=rid(8);
-  loadMqtt().then(function(){return mqConnect(brokerOf(code),id)}).then(function(c){
-    room={role:'guest',code:code,mq:c,base:'syngly/v1/'+code+'/',me:id,ppl:[],welcomed:false,last:Date.now()};
+  homeErr('Step 1/3: loading…');var bi=brokerOf(code),bname=BROKERS[bi].replace(/^wss?:\/\//,'').split(/[:\/]/)[0];
+  loadMqtt().then(function(){homeErr('Step 2/3: connecting to '+bname+'…');return mqConnect(bi,id)}).then(function(c){
+    homeErr('Step 3/3: asking the host…');room={role:'guest',code:code,mq:c,base:'syngly/v1/'+code+'/',me:id,ppl:[],welcomed:false,last:Date.now()};
     netEvents(c);
     c.on('message',function(tp,pl){var d;try{d=JSON.parse(pl.toString())}catch(e){return}guestMsg(d)});
     c.subscribe([room.base+'a',room.base+'g/'+id],function(err){
       if(err){showHome('Could not join. Try again.');return}
       var tries=0;toHost({t:'hi',name:me.name});
-      room.t0=setInterval(function(){if(!room||room.welcomed){clearInterval(room&&room.t0);return}if(tries===3)toast('Looking for the room…');if(++tries>10){showHome('No room with that code, or the host has left. Check the code.');return}toHost({t:'hi',name:me.name})},2500);
+      room.t0=setInterval(function(){if(!room||room.welcomed){clearInterval(room&&room.t0);return}if(tries===3)toast('Looking for the room…');if(++tries>10){showHome('No answer from the room ('+bname+' ok). Host page must be open on screen, on the latest version. Check the code.');return}toHost({t:'hi',name:me.name})},2500);
     });
-  }).catch(function(){showHome(window.mqtt?'Could not reach the connection server. Check your internet, or try mobile data / another wifi.':'Could not load the app files. Check your internet and reload.')});
+  }).catch(function(){showHome(window.mqtt?'Could not reach server '+bname+'. Try mobile data or another wifi.':'Could not load mqtt.min.js. Check it is uploaded to GitHub, then reload.')});
 }
 function guestMsg(d){
   if(!d||!room)return;room.last=Date.now();
