@@ -372,6 +372,7 @@ function cleanup(){
 function showRoom(){$('#home').hidden=true;$('#room').hidden=false;$('#codeChip').textContent=room.code;$('#share').hidden=room.role!=='host';tab('pPlay');render()}
 function showHome(msg){cleanup();$('#room').hidden=true;$('#home').hidden=false;homeErr(msg);$('#mk').disabled=false;$('#jn').disabled=false}
 function unlockAudio(){try{A.src=SILENT;var p=A.play();if(p&&p.then)p.then(function(){A.pause()}).catch(function(){})}catch(e){}}
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&room&&room.mq&&!room.mq.connected){try{room.mq.reconnect()}catch(e){}}});
 function netEvents(c){
   c.on('reconnect',function(){toast('Connection lost. Reconnecting…')});
   c.on('connect',function(){if(room&&room.welcomed&&room.role==='guest'){c.subscribe([room.base+'a',room.base+'g/'+room.me]);toHost({t:'hi',name:me.name})}});
@@ -393,7 +394,7 @@ function startHost(){
       showRoom();
       room.t1=setInterval(function(){var p=hostPosNow();S.pos=p;S.at=Date.now();S.v++;bcast({t:'st',S:S})},4000);
       room.t2=setInterval(tick,500);
-      room.t3=setInterval(function(){var now=Date.now();Object.keys(room.guests).forEach(function(g){if(now-room.guests[g].last>14000)dropGuest(g)})},3000);
+      room.t3=setInterval(function(){var now=Date.now();Object.keys(room.guests).forEach(function(g){if(now-room.guests[g].last>60000)dropGuest(g)})},3000);
     });
   }).catch(function(e){showHome(window.mqtt?'Could not reach the connection server. Check your internet, or try mobile data / another wifi.':'Could not load the app files. Check your internet and reload.')});
 }
@@ -430,7 +431,7 @@ function joinRoom(code){
     c.subscribe([room.base+'a',room.base+'g/'+id],function(err){
       if(err){showHome('Could not join. Try again.');return}
       var tries=0;toHost({t:'hi',name:me.name});
-      room.t0=setInterval(function(){if(!room||room.welcomed){clearInterval(room&&room.t0);return}if(++tries>4){showHome('No room with that code, or the host has left. Check the code.');return}toHost({t:'hi',name:me.name})},2500);
+      room.t0=setInterval(function(){if(!room||room.welcomed){clearInterval(room&&room.t0);return}if(tries===3)toast('Looking for the room…');if(++tries>10){showHome('No room with that code, or the host has left. Check the code.');return}toHost({t:'hi',name:me.name})},2500);
     });
   }).catch(function(){showHome(window.mqtt?'Could not reach the connection server. Check your internet, or try mobile data / another wifi.':'Could not load the app files. Check your internet and reload.')});
 }
@@ -441,7 +442,7 @@ function guestMsg(d){
     var first=!room.welcomed;room.welcomed=true;clearInterval(room.t0);room.ppl=d.ppl;off=d.h-Date.now();S=d.S;
     if(first){(d.chat||[]).forEach(function(m){chatLog.push(m)});showRoom();$('#msgs').innerHTML='';chatLog.forEach(addMsg);
       room.t1=setInterval(function(){toHost({t:'ping',c:Date.now()})},3000);room.t2=setInterval(tick,500);
-      room.t3=setInterval(function(){var q=Date.now()-room.last;if(q>45000)showHome('Lost connection to the host.');else if(q>20000)toast('Connection is weak…')},4000);toHost({t:'ping',c:Date.now()})}
+      room.t3=setInterval(function(){var q=Date.now()-room.last;if(q>300000)showHome('Lost connection to the host.');else if(q>25000&&!document.hidden)toast('Waiting for the host…')},4000);toHost({t:'ping',c:Date.now()})}
     follow();render();return}
   if(d.t==='who'){toHost({t:'hi',name:me.name});return}
   if(d.t==='closed'){showHome('The host closed the room.');return}
@@ -595,7 +596,6 @@ $('#jc').addEventListener('keydown',function(e){if(e.key==='Enter')joinRoom(this
 try{var sv=localStorage.getItem('syngly.name');if(sv)$('#nm').value=sv}catch(e){}
 $('#nm').addEventListener('input',function(){try{localStorage.setItem('syngly.name',this.value)}catch(e){}});
 var hm=(location.hash||'').match(/join=([A-Za-z0-9]{5})/);if(hm){$('#jc').value=hm[1].toUpperCase();$('#herr').textContent='You are invited. Type your name and tap Join.'}
-window.addEventListener('pagehide',function(){if(room){try{if(room.role==='host')bcast({t:'closed'});else if(room.welcomed)toHost({t:'bye'})}catch(e){}}});
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(function(){});
 window.__syngly={cmd:function(c){cmd(c)},S:function(){return S},Pl:Pl,A:A,room:function(){return room}};
 })();
