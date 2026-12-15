@@ -391,7 +391,7 @@ function startHost(){
     r.c.on('message',function(tp,pl){var d;try{d=JSON.parse(pl.toString())}catch(e){return}hostMsg(d)});
     r.c.subscribe(room.base+'h',function(err){
       if(err){showHome('Could not open the room. Try again.');return}
-      showRoom();
+      showRoom();toast('Room online on '+BROKERS[r.idx].replace(/^wss?:\/\//,'').split(/[:\/]/)[0]+'. Keep this page open.');
       room.t1=setInterval(function(){var p=hostPosNow();S.pos=p;S.at=Date.now();S.v++;bcast({t:'st',S:S})},4000);
       room.t2=setInterval(tick,500);
       room.t3=setInterval(function(){var now=Date.now();Object.keys(room.guests).forEach(function(g){if(now-room.guests[g].last>60000)dropGuest(g)})},3000);
@@ -406,6 +406,7 @@ function dropGuest(id){
 function hostMsg(d){
   if(!d||!room||!d.f)return;var f=d.f;
   if(d.t==='hi'){
+    if(!room.guests[f])toast('Someone is joining…');
     if(room.guests[f]){room.guests[f].last=Date.now();sendTo(f,{t:'welcome',ppl:room.ppl,S:S,h:Date.now(),chat:chatLog.slice(-40)});return}
     if(Object.keys(room.guests).length>=MAXP-1){sendTo(f,{t:'deny',why:'This room is full.'});return}
     var name=String(d.name||'Guest').slice(0,18);room.guests[f]={last:Date.now()};room.ppl.push({id:f,name:name});
