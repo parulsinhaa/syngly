@@ -103,6 +103,7 @@ h3{margin:18px 0 8px;font-size:14px;color:var(--mute);font-weight:500;letter-spa
 .m.me{align-self:flex-end;background:var(--ink);color:var(--bg);border:0}
 .m small{display:block;font-size:11px;opacity:.7;margin-bottom:2px}
 .m.sys{align-self:center;background:none;border:0;color:var(--mute);font-size:13px}
+#pC:not([hidden]){display:flex;flex-direction:column}#pC .msgs{flex:1}
 .chatin{position:sticky;bottom:0;display:flex;gap:8px;padding:8px 0;background:var(--bg)}
 .chatin input{flex:1}
 /* tabs */
@@ -117,6 +118,22 @@ h3{margin:18px 0 8px;font-size:14px;color:var(--mute);font-weight:500;letter-spa
 .top .grow+.chip{margin-right:0}
 .hdr{display:flex;align-items:center;justify-content:space-between}
 .hero{color:var(--ink)}.hero svg{width:100%;max-width:340px;height:auto;display:block}
+.pane.min{flex:0;height:0;padding:0;overflow:visible;min-height:0}
+.pane.min>*:not(#art){display:none}
+.pane.min #art{position:fixed;left:max(16px,env(safe-area-inset-left,0px));bottom:calc(58px + env(safe-area-inset-bottom));width:96px;height:54px;max-height:none;aspect-ratio:auto;border-radius:10px;z-index:32;box-shadow:none;margin:0;cursor:pointer}
+.pane.min #art .ph svg{width:100%}
+.pane.min #art .tap{font-size:9px;padding:4px;line-height:1.1}
+#mini{position:fixed;left:0;right:0;bottom:calc(53px + env(safe-area-inset-bottom));z-index:30;background:var(--panel);border-top:1px solid var(--line)}
+#mini .in{max-width:520px;margin:0 auto;height:64px;display:flex;align-items:center;gap:10px;padding:5px 16px 5px calc(16px + 96px + 10px);position:relative}
+#mini .tx{flex:1;min-width:0;cursor:pointer}
+#mini .tx b{display:block;font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mini .tx small{display:block;color:var(--mute);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mini button{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;flex:none}
+#mini button svg{width:22px;height:22px;fill:currentColor}
+#mini .pg{position:absolute;left:0;top:0;height:2px;background:var(--ink);width:0}
+#room.hasmini .pane:not(.min){padding-bottom:150px}
+.minbtn{display:flex;align-items:center;gap:6px;margin:0 0 10px auto;padding:7px 12px;border-radius:99px;background:var(--panel);border:1px solid var(--line);font-size:14px;font-weight:600}
+.minbtn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .mini{font-size:12px;color:var(--mute);margin:8px 0 0}
 </style>
 </head>
@@ -167,6 +184,7 @@ h3{margin:18px 0 8px;font-size:14px;color:var(--mute);font-weight:500;letter-spa
   <div class="ppl" id="ppl"></div>
 
   <div class="pane" id="pPlay">
+    <button class="minbtn" id="minBtn" aria-label="Minimize player"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>Minimize</button>
     <div class="art" id="art"><div class="ph" id="ph"><svg viewBox="0 0 340 170"><use href="#dd"/></svg></div><img id="artImg" alt="" hidden><div id="ytp" hidden></div><div class="tap" id="tap" hidden>Tap to start the sound on this phone</div></div>
     <div class="meta"><h2 id="ttl">Nothing playing</h2><p id="sub">Add a song in the Queue tab.</p><span class="src" id="srcb" hidden></span></div>
     <div class="bar" id="bar" role="slider" aria-label="Seek"><i id="barI"></i></div>
@@ -193,6 +211,7 @@ h3{margin:18px 0 8px;font-size:14px;color:var(--mute);font-weight:500;letter-spa
     <form class="chatin" id="chatF"><input type="text" id="chatIn" maxlength="300" placeholder="Say something…" autocomplete="off"><button class="btn pri" type="submit">Send</button></form>
   </div>
 
+  <div id="mini" hidden><div class="in"><i class="pg" id="miniI"></i><div class="tx" id="miniTx"><b id="mT"></b><small id="mS"></small></div><button id="mPlay" aria-label="Play or pause"><svg viewBox="0 0 24 24" id="mIc"><path d="M8 5v14l11-7z"/></svg></button><button id="mNext" aria-label="Next song"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button></div></div>
   <nav class="tabs" aria-label="Room"><div><button class="on" data-t="pPlay">Player</button><button data-t="pQ">Queue</button><button data-t="pC">Chat<i class="dot" id="chatDot" hidden></i></button></div></nav>
 </section>
 </div>
@@ -417,13 +436,15 @@ function tick(){
 }
 
 /* ====== UI ====== */
-function tab(id){['pPlay','pQ','pC'].forEach(function(p){$('#'+p).hidden=p!==id});document.querySelectorAll('.tabs button').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-t')===id)});if(id==='pC'){$('#chatDot').hidden=true;var m=$('#msgs');setTimeout(function(){window.scrollTo(0,document.body.scrollHeight)},30)}}
+var activeTab='pPlay';
+function layout(){var on=activeTab!=='pPlay',has=S.i>=0,pp=$('#pPlay');pp.hidden=on&&!has;pp.classList.toggle('min',on&&has);$('#mini').hidden=!(on&&has);$('#room').classList.toggle('hasmini',on&&has)}
+function tab(id){activeTab=id;['pQ','pC'].forEach(function(p){$('#'+p).hidden=p!==id});document.querySelectorAll('.tabs button').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-t')===id)});layout();if(id==='pC'){$('#chatDot').hidden=true;setTimeout(function(){window.scrollTo(0,document.body.scrollHeight)},30)}else window.scrollTo(0,0)}
 document.querySelectorAll('.tabs button').forEach(function(b){b.addEventListener('click',function(){tab(b.getAttribute('data-t'))})});
 function render(){
   if(!room)return;var t=S.q[S.i];
   $('#ttl').textContent=t?t.title:'Nothing playing';$('#sub').textContent=t?(t.artist||'')+(t.by?(t.artist?' · ':'')+'added by '+t.by:''):'Add a song in the Queue tab.';
   var sb=$('#srcb');if(t){sb.hidden=false;if(t.src==='yt'){sb.className='src warn';sb.textContent='YouTube · pauses if you leave the app'}else{sb.className='src ok';sb.textContent='Plays in the background and on the lock screen'}}else sb.hidden=true;
-  showArt(t);
+  showArt(t);layout();$('#mT').textContent=t?t.title:'';$('#mS').textContent=t?(t.artist||'')+(t.by?(t.artist?' · ':'')+t.by:''):'';$('#mIc').innerHTML=S.playing?'<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>':'<path d="M8 5v14l11-7z"/>';
   $('#icPlay').innerHTML=S.playing?'<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>':'<path d="M8 5v14l11-7z"/>';
   /* people */
   $('#ppl').innerHTML=room.ppl.map(function(p){return '<span class="av" style="background:'+colorOf(p.id)+'" title="'+esc(p.name)+'">'+esc(p.name.slice(0,1).toUpperCase())+'</span>'}).join('')+'<span>'+room.ppl.length+' listening</span>';
@@ -432,8 +453,13 @@ function render(){
 }
 $('#queue').addEventListener('click',function(e){var rm=e.target.closest('[data-rm]');if(rm){cmd({a:'rm',id:rm.getAttribute('data-rm')});return}var it=e.target.closest('.it');if(it)cmd({a:'jump',v:+it.getAttribute('data-i')})});
 function updateBar(){var d=Pl.dur(),p=Pl.pos();var t=S.q[S.i];if(!t){$('#barI').style.width='0';$('#tc').textContent='0:00';$('#td').textContent='0:00';return}
-  var pp=S.playing||Pl.playing()?p:Math.max(p,S.pos);$('#barI').style.width=(d?Math.min(100,pp/d*100):0)+'%';$('#tc').textContent=fmt(pp);$('#td').textContent=fmt(d)}
+  var pp=S.playing||Pl.playing()?p:Math.max(p,S.pos);$('#barI').style.width=(d?Math.min(100,pp/d*100):0)+'%';$('#miniI').style.width=(d?Math.min(100,pp/d*100):0)+'%';$('#tc').textContent=fmt(pp);$('#td').textContent=fmt(d)}
 $('#bar').addEventListener('click',function(e){var d=Pl.dur();if(!d)return;var r=this.getBoundingClientRect();cmd({a:'seek',v:(e.clientX-r.left)/r.width*d})});
+$('#minBtn').addEventListener('click',function(){tab('pQ')});
+$('#mPlay').addEventListener('click',function(){cmd({a:S.playing?'pause':'play'})});
+$('#mNext').addEventListener('click',function(){cmd({a:'next'})});
+$('#miniTx').addEventListener('click',function(){tab('pPlay')});
+$('#art').addEventListener('click',function(){if($('#pPlay').classList.contains('min'))tab('pPlay')});
 $('#bPlay').addEventListener('click',function(){cmd({a:S.playing?'pause':'play'})});
 $('#bNext').addEventListener('click',function(){cmd({a:'next'})});
 $('#bPrev').addEventListener('click',function(){cmd({a:'restart'})});
