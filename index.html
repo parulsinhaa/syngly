@@ -490,6 +490,12 @@ function fetchSimilar(t){
         out.push({src:'yt',ref:id,title:ti,artist:x.snippet.channelTitle,img:(x.snippet.thumbnails&&x.snippet.thumbnails.medium&&x.snippet.thumbnails.medium.url)||''})});
       return done(out.slice(0,6))}).catch(function(){return {list:[],msg:'err'}});
   }
+  if(/api\.audius\.co/.test(t.ref||'')){
+    var aq=(t.artist||cleanTitle(t.title)||'').trim();if(!aq)return Promise.resolve({list:[]});
+    return fetch('https://api.audius.co/v1/tracks/search?app_name=Syngly&limit=15&query='+encodeURIComponent(aq)).then(function(r){return r.json()}).then(function(j){
+      var out=[];(j.data||[]).forEach(function(z){if(!z.id||z.is_streamable===false)return;var ref='https://api.audius.co/v1/tracks/'+encodeURIComponent(z.id)+'/stream?app_name=Syngly';if(ref===t.ref||sameSong(z.title,t.title))return;if(out.some(function(o){return o.ref===ref}))return;var a=z.artwork||{};out.push({src:'audio',ref:ref,title:z.title,artist:(z.user&&z.user.name)||'',img:a['150x150']||a['480x480']||''})});
+      return done(out.slice(0,6))}).catch(function(){return {list:[],msg:'err'}});
+  }
   if(JAMENDO_ID&&t.artist){
     return fetch('https://api.jamendo.com/v3.0/tracks/?client_id='+encodeURIComponent(JAMENDO_ID)+'&format=json&limit=12&audioformat=mp32&imagesize=200&order=popularity_total&search='+encodeURIComponent(t.artist)).then(function(r){return r.json()}).then(function(j){
       var out=(j.results||[]).filter(function(x){return x.audio!==t.ref}).slice(0,6).map(function(x){return {src:'audio',ref:x.audio,title:x.name,artist:x.artist_name,img:x.image||''}});return done(out)}).catch(function(){return {list:[],msg:'err'}});
