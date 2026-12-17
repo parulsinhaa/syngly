@@ -573,12 +573,12 @@ $('#addF').addEventListener('submit',function(e){
 });
 function searchLib(q){
   var box=$('#res');
-  if(!JAMENDO_ID&&!YT_KEY){qerr('Search is not switched on yet. Paste a YouTube link or a direct audio link instead.');return}
   box.innerHTML='<div class="empty">Searching…</div>';var jobs=[];
+  jobs.push(fetch('https://api.audius.co/v1/tracks/search?app_name=Syngly&limit=8&query='+encodeURIComponent(q)).then(function(r){return r.json()}).then(function(j){return (j.data||[]).filter(function(x){return x.id&&x.is_streamable!==false}).map(function(x){var a=x.artwork||{};return {src:'audio',ref:'https://api.audius.co/v1/tracks/'+encodeURIComponent(x.id)+'/stream?app_name=Syngly',title:x.title,artist:(x.user&&x.user.name)||'',img:a['150x150']||a['480x480']||'',lib:'Audius'}})}).catch(function(){return []}));
   if(JAMENDO_ID)jobs.push(fetch('https://api.jamendo.com/v3.0/tracks/?client_id='+encodeURIComponent(JAMENDO_ID)+'&format=json&limit=8&audioformat=mp32&imagesize=200&search='+encodeURIComponent(q)).then(function(r){return r.json()}).then(function(j){return (j.results||[]).map(function(x){return {src:'audio',ref:x.audio,title:x.name,artist:x.artist_name,img:x.image||''}})}).catch(function(){return []}));
   if(YT_KEY)jobs.push(fetch('https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=8&q='+encodeURIComponent(q)+'&key='+encodeURIComponent(YT_KEY)).then(function(r){return r.json()}).then(function(j){return (j.items||[]).map(function(x){return {src:'yt',ref:x.id.videoId,title:x.snippet.title,artist:x.snippet.channelTitle,img:(x.snippet.thumbnails&&x.snippet.thumbnails.medium&&x.snippet.thumbnails.medium.url)||''}})}).catch(function(){return []}));
-  Promise.all(jobs).then(function(a){var all=[].concat.apply([],a);box.innerHTML='';if(!all.length){box.innerHTML='<div class="empty">No results. Try another word, or paste a link.</div>';return}
-    all.forEach(function(t){var d=document.createElement('div');d.className='it';d.innerHTML=(t.img?'<img src="'+esc(t.img)+'" alt="">':'<span class="th">♪</span>')+'<div class="t"><b>'+esc(t.title)+'</b><small>'+esc(t.artist)+' · '+(t.src==='yt'?'YouTube':'Audio library')+'</small></div><button class="x" aria-label="Add">＋</button>';d.addEventListener('click',function(){addTrack(t)});box.appendChild(d)})});
+  Promise.all(jobs).then(function(a){var all=[].concat.apply([],a);box.innerHTML='';if(!all.length){box.innerHTML='<div class="empty">No results (or search is offline). Try another word, or paste a link.</div>';return}
+    all.forEach(function(t){var d=document.createElement('div');d.className='it';d.innerHTML=(t.img?'<img src="'+esc(t.img)+'" alt="">':'<span class="th">♪</span>')+'<div class="t"><b>'+esc(t.title)+'</b><small>'+esc(t.artist)+' · '+(t.src==='yt'?'YouTube':(t.lib||'Audio library')+' · plays in background')+'</small></div><button class="x" aria-label="Add">＋</button>';d.addEventListener('click',function(){addTrack(t)});box.appendChild(d)})});
 }
 
 /* home + share */
